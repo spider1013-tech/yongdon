@@ -51,6 +51,11 @@ input,select{font:inherit;font-size:17px;padding:10px 12px;border:2px solid var(
 .t.on .box svg{opacity:1}
 .t.on .tm{color:rgba(255,255,255,.9)}
 .t:active{-webkit-transform:scale(.98);transform:scale(.98)}
+.earnbtn{width:100%;margin-top:14px}
+.er{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:17px}
+.er span:first-child{-webkit-box-flex:1;flex:1}
+.er .es{color:var(--soft);font-size:15px;margin-right:12px}
+.er b{min-width:72px;text-align:right}
 .donebar{margin:4px 0 12px;padding:12px 14px;border-radius:16px;background:var(--k);color:#fff;font-family:"Jua",sans-serif;font-size:22px;text-align:center}
 .week{display:grid;grid-template-columns:repeat(7,1fr);grid-gap:6px;margin-top:14px;text-align:center}
 .week span{font-size:13px;color:var(--soft);display:block;margin-bottom:3px}
@@ -351,6 +356,7 @@ function renderBoard(){
     var tot=0;
     for(var j=1;j<=md;j++){var kk=dkey(new Date(td.getFullYear(),td.getMonth(),j));if(kk>t){if(tasksFor(k.id,kk).length)tot++;continue}if(rest(k.id,kk))continue;tot++;if(done(k.id,kk))dc++;else if(kk<t)mb=true}
     h+='<p class="note">이번 달 <b>'+dc+' / '+tot+'일</b> 완료'+(mb?' · 월간 보너스는 다음 달에 도전':' · 모두 하면 월간 보너스 <b>'+esc(money(a.m))+'</b>')+'</p>';
+    h+='<button class="btn alt earnbtn" data-act="earn" data-id="'+esc(k.id)+'">내 용돈 보기</button>';
     h+='</div></section>';
   });
   $('board').innerHTML=h;
@@ -535,6 +541,32 @@ function dayModal(key,kid){
   h+='<p class="hint">부모가 고친 체크는 고친 시각으로 기록돼요.</p><div class="acts"><button class="btn" data-act="close">닫기</button></div>';
   openModal('day',h);
 }
+/* a kid's own earnings: one week (Mon-Sun) and one calendar month */
+function earnModal(id){
+  var k0=S.kids[id];if(!k0)return;var k=Object.assign({id:id},k0);
+  S.earnKid=id;if(!S.ew)S.ew=dkey(mon(pk(S.today)));if(!S.em)S.em=S.today.slice(0,7);
+  var ear=earnings(k),m0=pk(S.ew),sunK=dkey(addD(m0,6));
+  function inWeek(x){return x.key>=S.ew&&x.key<=sunK}
+  function inMonth(x){return x.key.slice(0,7)===S.em}
+  function tot(list,t){return sum(list.filter(function(x){return !t||x.type===t}))}
+  var wk=ear.filter(inWeek),mo=ear.filter(inMonth);
+  var h='<h3>'+esc(k.name)+'의 용돈</h3>';
+  h+='<div class="mnav"><button data-act="ew" data-dir="-1" aria-label="이전 주">‹</button><h3 style="font-size:20px">'+(m0.getMonth()+1)+'/'+m0.getDate()+' ~ '+(addD(m0,6).getMonth()+1)+'/'+addD(m0,6).getDate()+(S.ew===dkey(mon(pk(S.today)))?' (이번 주)':'')+'</h3><button data-act="ew" data-dir="1" aria-label="다음 주">›</button></div>';
+  h+='<div class="stats" style="margin-top:0"><div class="stat"><small>이 주에 번 돈</small><b>'+esc(money(tot(wk)))+'</b></div><div class="stat"><small>주간 보너스</small><b>'+esc(money(tot(wk,'w')))+'</b></div></div>';
+  for(var i=0;i<7;i++){
+    var dk=dkey(addD(m0,i)),st,amt=0;
+    wk.forEach(function(x){if(x.key===dk&&x.type==='d')amt+=x.amt});
+    if(dk>S.today)st='아직';else if(rest(id,dk))st='쉬는 날';else if(done(id,dk))st='완료';else st=dk===S.today?'하는 중':'못 함';
+    h+='<div class="er"><span>'+WEEK[i]+' '+(addD(m0,i).getMonth()+1)+'/'+addD(m0,i).getDate()+'</span><span class="es">'+st+'</span><b>'+(amt?'+'+esc(money(amt)):'')+'</b></div>';
+  }
+  var y=+S.em.slice(0,4),mm=+S.em.slice(5);
+  h+='<div class="mnav" style="margin-top:22px"><button data-act="em" data-dir="-1" aria-label="이전 달">‹</button><h3 style="font-size:20px">'+y+'년 '+mm+'월'+(S.em===S.today.slice(0,7)?' (이번 달)':'')+'</h3><button data-act="em" data-dir="1" aria-label="다음 달">›</button></div>';
+  h+='<div class="stats" style="margin-top:0"><div class="stat"><small>이 달에 번 돈</small><b>'+esc(money(tot(mo)))+'</b></div><div class="stat"><small>하루 용돈</small><b>'+esc(money(tot(mo,'d')))+'</b></div><div class="stat"><small>주간 보너스</small><b>'+esc(money(tot(mo,'w')))+'</b></div><div class="stat"><small>월간 보너스</small><b>'+esc(money(tot(mo,'m')))+'</b></div></div>';
+  var all=sum(ear),pd=paid(id);
+  h+='<div class="er"><span>지금까지 모은 돈</span><b>'+esc(money(all))+'</b></div><div class="er"><span>받은 돈</span><b>'+esc(money(pd))+'</b></div><div class="er"><span>남은 용돈</span><b>'+esc(money(all-pd))+'</b></div>';
+  h+='<p class="hint">주간 보너스는 그 주 일요일에, 월간 보너스는 그 달 마지막 날에 더해져요.</p><div class="acts"><button class="btn" data-act="close">닫기</button></div>';
+  openModal('earn',h);
+}
 function pinModal(kid){
   S.pinBuf='';S.pinBusy=false;S.pinFor=kid||null;var who=kid&&S.kids[kid]?S.kids[kid].name+' 비밀번호':S.cfg.hasParentPin?'부모 비밀번호':'부모 비밀번호 만들기 (숫자 4자리)';
   var keys=[1,2,3,4,5,6,7,8,9,'',0,'⌫'];
@@ -619,6 +651,9 @@ document.addEventListener('click',function(ev){
   else if(act==='cur'){cfgWrite({currency:b.getAttribute('data-v')})}
   else if(act==='savePin'){var v=$('pinNew').value.trim();if(!/^\d{4}$/.test(v)){$('pinErr').textContent='숫자 4자리를 적어 주세요.';return}b.disabled=true;cfgWrite({pin:v},b).then(function(){var i=$('pinNew');if(i){i.value='';i.blur()}var pe=$('pinErr');if(pe)pe.textContent='저장했어요.';b.disabled=false})}
   else if(act==='pin')pinPress(b.getAttribute('data-v'));
+  else if(act==='earn'){S.ew=null;S.em=null;earnModal(id)}
+  else if(act==='ew'){S.ew=dkey(addD(pk(S.ew),7*(+b.getAttribute('data-dir'))));earnModal(S.earnKid)}
+  else if(act==='em'){var ey=+S.em.slice(0,4),emn=+S.em.slice(5)-1+(+b.getAttribute('data-dir'));var ed=new Date(ey,emn,1);S.em=ed.getFullYear()+'-'+pad(ed.getMonth()+1);earnModal(S.earnKid)}
   else if(act==='enterKid'){var kd=S.kids[id];if(!kd)return;if(kd.hasPin)pinModal(id);else gs('kidLogin',id,'').then(function(t){kidIn(id,t)},showErr)}
   else if(act==='exitKid')kidOut();
   else if(act==='remember'){S.remember=true;ls('remember','1');renderBoard()}
